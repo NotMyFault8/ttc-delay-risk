@@ -57,17 +57,11 @@ class Store:
                 ).first()
                 is None
             ):
-                connection.execute(
-                    self.batches.insert().values(id=identity, payload=payload)
-                )
+                connection.execute(self.batches.insert().values(id=identity, payload=payload))
             if activate:
                 for day in {r["date"] for r in rows}:
-                    connection.execute(
-                        delete(self.current).where(self.current.c.date == day)
-                    )
-                    connection.execute(
-                        self.current.insert().values(date=day, batch_id=identity)
-                    )
+                    connection.execute(delete(self.current).where(self.current.c.date == day))
+                    connection.execute(self.current.insert().values(date=day, batch_id=identity))
         return identity
 
     def predictions(self, day):
@@ -82,6 +76,4 @@ class Store:
     def log(self, run_id, payload):
         with self.engine.begin() as connection:
             connection.execute(delete(self.runs).where(self.runs.c.id == run_id))
-            connection.execute(
-                self.runs.insert().values(id=run_id, payload=json.dumps(payload))
-            )
+            connection.execute(self.runs.insert().values(id=run_id, payload=json.dumps(payload)))

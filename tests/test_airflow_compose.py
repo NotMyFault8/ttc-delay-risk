@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class AirflowComposeTests(unittest.TestCase):
     def setUp(self):
         self.env = {
-            key: value for key, value in os.environ.items()
+            key: value
+            for key, value in os.environ.items()
             if not key.startswith(("AIRFLOW_", "COMPOSE_", "TTC_"))
         }
         self.env.update(
@@ -30,8 +31,9 @@ class AirflowComposeTests(unittest.TestCase):
         if combined:
             command += ["-f", "compose.yaml"]
         command += ["-f", "compose.airflow.yaml", "config", "--format", "json"]
-        return subprocess.run(command, cwd=ROOT, env=env or self.env,
-                              text=True, capture_output=True, check=False)
+        return subprocess.run(
+            command, cwd=ROOT, env=env or self.env, text=True, capture_output=True, check=False
+        )
 
     def test_shared_secrets_and_persistent_logs_in_both_deployments(self):
         for combined in (False, True):
@@ -39,8 +41,13 @@ class AirflowComposeTests(unittest.TestCase):
                 result = self.compose(combined=combined)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 services = json.loads(result.stdout)["services"]
-                for name in ("airflow-init", "airflow-apiserver", "airflow-scheduler",
-                             "airflow-dag-processor", "airflow-triggerer"):
+                for name in (
+                    "airflow-init",
+                    "airflow-apiserver",
+                    "airflow-scheduler",
+                    "airflow-dag-processor",
+                    "airflow-triggerer",
+                ):
                     service = services[name]
                     for option, variable in (
                         ("AIRFLOW__API__SECRET_KEY", "AIRFLOW_API_SECRET_KEY"),
@@ -56,7 +63,11 @@ class AirflowComposeTests(unittest.TestCase):
                 self.assertNotIn("airflow-webserver", services)
 
     def test_missing_and_empty_secrets_fail_before_startup(self):
-        for variable in ("AIRFLOW_API_SECRET_KEY", "AIRFLOW_JWT_SECRET", "AIRFLOW_POSTGRES_PASSWORD"):
+        for variable in (
+            "AIRFLOW_API_SECRET_KEY",
+            "AIRFLOW_JWT_SECRET",
+            "AIRFLOW_POSTGRES_PASSWORD",
+        ):
             for value in (None, ""):
                 with self.subTest(variable=variable, value=value):
                     env = dict(self.env)

@@ -26,10 +26,19 @@ def workbook_rows(payload):
             ]
         workbook = ET.fromstring(book.read("xl/workbook.xml"))
         props = workbook.find("m:workbookPr", NS)
-        epoch = datetime(1904, 1, 1) if props is not None and props.get("date1904") in {"1", "true"} else datetime(1899, 12, 30)
-        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(book.read("xl/_rels/workbook.xml.rels"))}
+        epoch = (
+            datetime(1904, 1, 1)
+            if props is not None and props.get("date1904") in {"1", "true"}
+            else datetime(1899, 12, 30)
+        )
+        rels = {
+            r.get("Id"): r.get("Target")
+            for r in ET.fromstring(book.read("xl/_rels/workbook.xml.rels"))
+        }
         for sheet in workbook.findall("m:sheets/m:sheet", NS):
-            target = rels[sheet.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")]
+            target = rels[
+                sheet.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+            ]
             target = target.lstrip("/") if target.startswith("/") else "xl/" + target
             header = None
             for _, row in ET.iterparse(book.open(target), events=("end",)):
@@ -48,7 +57,9 @@ def workbook_rows(payload):
                     cells[column] = value
                 if header is None:
                     header = cells
-                    if not {"Date", "Route", "Time", "Incident", "Min Delay"} <= set(header.values()):
+                    if not {"Date", "Route", "Time", "Incident", "Min Delay"} <= set(
+                        header.values()
+                    ):
                         raise ValueError("Unsupported workbook sheet: " + sheet.get("name"))
                 elif any(cells.values()):
                     record = {name: cells.get(column, "") for column, name in header.items()}
@@ -58,7 +69,9 @@ def workbook_rows(payload):
                     value = record["Time"]
                     if re.fullmatch(r"0(\.\d+)?", value):
                         seconds = round(float(value) * 86400)
-                        record["Time"] = f"{seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+                        record["Time"] = (
+                            f"{seconds // 3600:02d}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
+                        )
                     record["_sheet"] = sheet.get("name")
                     yield record
                 row.clear()
@@ -68,7 +81,11 @@ def source_rows(path):
     payload = path.read_bytes()
     if path.name.lower().endswith(".xlsx.zip"):
         with zipfile.ZipFile(io.BytesIO(payload)) as outer:
-            names = [n for n in outer.namelist() if n.lower().endswith(".xlsx") and not n.startswith("__MACOSX/")]
+            names = [
+                n
+                for n in outer.namelist()
+                if n.lower().endswith(".xlsx") and not n.startswith("__MACOSX/")
+            ]
             if len(names) != 1:
                 raise ValueError("Expected one workbook per ZIP")
             yield from workbook_rows(outer.read(names[0]))
@@ -97,9 +114,16 @@ def load_events(paths):
                 rejected[str(exc)] += 1
                 continue
             # Use source context too, so simultaneous distinguishable events survive.
-            key = (event["route_id"], event["event_time"], event["code"], event["delay_minutes"],
-                   row.get("Station", row.get("Location", "")), row.get("Min Gap", ""),
-                   row.get("Bound", row.get("Direction", "")), row.get("Vehicle", ""))
+            key = (
+                event["route_id"],
+                event["event_time"],
+                event["code"],
+                event["delay_minutes"],
+                row.get("Station", row.get("Location", "")),
+                row.get("Min Gap", ""),
+                row.get("Bound", row.get("Direction", "")),
+                row.get("Vehicle", ""),
+            )
             if key in seen:
                 audit["duplicates"] += 1
                 continue

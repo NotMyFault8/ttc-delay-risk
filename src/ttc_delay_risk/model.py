@@ -27,17 +27,13 @@ def metrics(rows, y, probabilities, k=5):
             {
                 "date": day,
                 "precision_at_k": float(sum(y[i] for i in top) / len(top)),
-                "recall_at_k": (
-                    float(sum(y[i] for i in top) / positives) if positives else None
-                ),
+                "recall_at_k": (float(sum(y[i] for i in top) / positives) if positives else None),
             }
         )
     calibration = []
     for lo in np.linspace(0, 0.9, 10):
         idx = [
-            i
-            for i, p in enumerate(probabilities)
-            if lo <= p < lo + 0.1 or (lo > 0.89 and p == 1)
+            i for i, p in enumerate(probabilities) if lo <= p < lo + 0.1 or (lo > 0.89 and p == 1)
         ]
         if idx:
             calibration.append(
@@ -49,18 +45,12 @@ def metrics(rows, y, probabilities, k=5):
                 }
             )
     return {
-        "average_precision": (
-            float(average_precision_score(y, probabilities)) if sum(y) else None
-        ),
+        "average_precision": (float(average_precision_score(y, probabilities)) if sum(y) else None),
         "brier": float(brier_score_loss(y, probabilities)),
         "k": k,
         "precision_at_k": float(np.mean([d["precision_at_k"] for d in daily])),
         "recall_at_k": (
-            float(
-                np.mean(
-                    [d["recall_at_k"] for d in daily if d["recall_at_k"] is not None]
-                )
-            )
+            float(np.mean([d["recall_at_k"] for d in daily if d["recall_at_k"] is not None]))
             if sum(y)
             else None
         ),
@@ -119,9 +109,7 @@ def train(rows, directory, demo=False):
 
     folds = []
     for a, b in [(0.4, 0.5), (0.5, 0.6), (0.6, 0.8)]:
-        result, _, _, _, _ = evaluate_window(
-            days[int(len(days) * a)], days[int(len(days) * b)]
-        )
+        result, _, _, _, _ = evaluate_window(days[int(len(days) * a)], days[int(len(days) * b)])
         folds.append(result)
     # Model choice uses validation only. Final-test performance never changes this decision.
     validation = folds[-1]
@@ -132,17 +120,11 @@ def train(rows, directory, demo=False):
         chosen = "baseline"
     _, _, validation_indices, validation_probabilities, _ = evaluate_window(cut1, cut2)
     for route in {rows[i]["route_id"] for i in validation_indices}:
-        group = [
-            j for j, i in enumerate(validation_indices) if rows[i]["route_id"] == route
-        ]
+        group = [j for j, i in enumerate(validation_indices) if rows[i]["route_id"] == route]
         if len(group) >= 20:
             labels = y[[validation_indices[j] for j in group]]
-            candidate_brier = brier_score_loss(
-                labels, validation_probabilities[chosen][group]
-            )
-            baseline_brier = brier_score_loss(
-                labels, validation_probabilities["baseline"][group]
-            )
+            candidate_brier = brier_score_loss(labels, validation_probabilities[chosen][group])
+            baseline_brier = brier_score_loss(labels, validation_probabilities["baseline"][group])
             if candidate_brier > baseline_brier + 0.05:
                 chosen = "baseline"
     final, fitted, indices, predictions, training = evaluate_window(cut2, "9999-12-31")
@@ -177,7 +159,10 @@ def train(rows, directory, demo=False):
         "thresholds": thresholds,
         "rolling_validation": folds,
         "final_test": final,
-        "release_policy": "Minimum validation Brier with AP at least baseline and route Brier regression <= 0.05 (n>=20); no final-test selection",
+        "release_policy": (
+            "Minimum validation Brier with AP at least baseline and route Brier regression "
+            "<= 0.05 (n>=20); no final-test selection"
+        ),
         "group_results": {},
     }
     for route in sorted({rows[i]["route_id"] for i in indices}):
@@ -197,9 +182,7 @@ def train(rows, directory, demo=False):
     data = pickle.dumps(artifact)
     (destination / "model.tmp").write_bytes(data)
     (destination / "model.tmp").replace(destination / "model.pkl")
-    atomic_json(
-        destination / "checksum.json", {"sha256": hashlib.sha256(data).hexdigest()}
-    )
+    atomic_json(destination / "checksum.json", {"sha256": hashlib.sha256(data).hexdigest()})
     return report
 
 
@@ -220,20 +203,14 @@ def predict(targets, history, directory, version):
             raise ValueError("Artifact checksum mismatch")
         # Only load locally trained, trusted artifacts. Pickle is not an upload format.
         artifact = pickle.loads(data)
-        p = (
-            X[:, 6]
-            if artifact["model"] is None
-            else artifact["model"].predict_proba(X)[:, 1]
-        )
+        p = X[:, 6] if artifact["model"] is None else artifact["model"].predict_proba(X)[:, 1]
     except (OSError, ValueError, pickle.UnpicklingError, EOFError):
         p, status = X[:, 6], "degraded"
     if not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
         raise ValueError("Invalid model probabilities")
     output = []
     for row, probability in zip(targets, p):
-        item = {
-            k: row[k] for k in ("route_id", "date", "start", "end", "prediction_time")
-        }
+        item = {k: row[k] for k in ("route_id", "date", "start", "end", "prediction_time")}
         known = [
             r
             for r in history
@@ -244,10 +221,7 @@ def predict(targets, history, directory, version):
         row_status = status
         if (
             not known
-            or (
-                stamp(row["prediction_time"]) - max(stamp(r["end"]) for r in known)
-            ).days
-            > 60
+            or (stamp(row["prediction_time"]) - max(stamp(r["end"]) for r in known)).days > 60
         ):
             row_status = "unavailable"
         elif not any(r["route_id"] == row["route_id"] for r in known):
@@ -263,7 +237,9 @@ def predict(targets, history, directory, version):
             risk_level=(
                 "high"
                 if probability >= metadata["thresholds"][1]
-                else "medium" if probability >= metadata["thresholds"][0] else "low"
+                else "medium"
+                if probability >= metadata["thresholds"][0]
+                else "low"
             ),
         )
         output.append(item)

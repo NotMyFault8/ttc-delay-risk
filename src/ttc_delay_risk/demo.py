@@ -30,9 +30,7 @@ def generate():
                         "start": start.isoformat(),
                         "end": (start + timedelta(hours=1)).isoformat(),
                         "prediction_time": cutoff.astimezone(timezone.utc).isoformat(),
-                        "schedule_available_at": (
-                            cutoff - timedelta(days=30)
-                        ).isoformat(),
+                        "schedule_available_at": (cutoff - timedelta(days=30)).isoformat(),
                         "scheduled_trips": 6 if hour == 12 else 12,
                         "coverage_verified": True,
                         "label": int(rng.random() < risk),

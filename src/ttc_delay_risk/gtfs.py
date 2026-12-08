@@ -24,9 +24,7 @@ def windows(path, service_date, available_at, prediction_time):
         def table(name):
             if name not in archive.namelist():
                 return []
-            return list(
-                csv.DictReader(io.StringIO(archive.read(name).decode("utf-8-sig")))
-            )
+            return list(csv.DictReader(io.StringIO(archive.read(name).decode("utf-8-sig"))))
 
         if table("frequencies.txt"):
             raise ValueError("Frequency-based GTFS requires explicit expansion")
@@ -56,9 +54,7 @@ def windows(path, service_date, available_at, prediction_time):
         bounds = {}
         for r in table("stop_times.txt"):
             if r["trip_id"] in trips:
-                values = [
-                    seconds(r[k]) for k in ("arrival_time", "departure_time") if r[k]
-                ]
+                values = [seconds(r[k]) for k in ("arrival_time", "departure_time") if r[k]]
                 if values:
                     lo, hi = bounds.get(r["trip_id"], (min(values), max(values)))
                     bounds[r["trip_id"]] = min(lo, min(values)), max(hi, max(values))
@@ -80,9 +76,7 @@ def windows(path, service_date, available_at, prediction_time):
                 "start": start.isoformat(),
                 "end": (start + timedelta(hours=1)).isoformat(),
                 "hour": start.astimezone(ZoneInfo("America/Toronto")).hour,
-                "date": start.astimezone(ZoneInfo("America/Toronto"))
-                .date()
-                .isoformat(),
+                "date": start.astimezone(ZoneInfo("America/Toronto")).date().isoformat(),
                 "scheduled_trips": len(ids),
                 "schedule_available_at": available_at,
                 "prediction_time": prediction_time,

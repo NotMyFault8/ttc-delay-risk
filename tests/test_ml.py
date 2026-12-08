@@ -21,9 +21,7 @@ class MLTests(unittest.TestCase):
         cls.temp.cleanup()
 
     def test_three_models_and_sealed_test(self):
-        self.assertEqual(
-            set(self.report["final_test"]), {"baseline", "logistic", "catboost"}
-        )
+        self.assertEqual(set(self.report["final_test"]), {"baseline", "logistic", "catboost"})
         self.assertLess(self.report["train_end"], self.report["test_start"])
         self.assertEqual(len(self.report["rolling_validation"]), 3)
 
@@ -33,10 +31,7 @@ class MLTests(unittest.TestCase):
             result, predict(self.targets, self.rows, self.root, self.report["version"])
         )
         self.assertTrue(
-            all(
-                r["mode"] == "synthetic_demo" and 0 <= r["probability"] <= 1
-                for r in result
-            )
+            all(r["mode"] == "synthetic_demo" and 0 <= r["probability"] <= 1 for r in result)
         )
         store = Store("sqlite:///" + str(self.root / "test.db"))
         self.assertEqual(store.publish(result, True), store.publish(result, True))

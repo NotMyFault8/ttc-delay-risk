@@ -50,9 +50,7 @@ def _run(command: list[str]) -> dict:
     if completed.returncode:
         if completed.stderr:
             logging.error("Project command error:\n%s", completed.stderr.rstrip())
-        raise RuntimeError(
-            f"{Path(command[0]).name} exited with status {completed.returncode}"
-        )
+        raise RuntimeError(f"{Path(command[0]).name} exited with status {completed.returncode}")
     try:
         return json.loads(completed.stdout.strip())
     except (IndexError, json.JSONDecodeError) as exc:
@@ -88,9 +86,16 @@ def ttc_delay_risk_pipeline():
     def validate_run_config(**context) -> dict:
         params = context["params"]
         operation = params.get("operation", "ingest")
-        if operation not in {"ingest", "predict", "train_candidate", "train_severity", "predict_severity"}:
+        if operation not in {
+            "ingest",
+            "predict",
+            "train_candidate",
+            "train_severity",
+            "predict_severity",
+        }:
             raise ValueError(
-                "operation must be ingest, predict, train_candidate, train_severity, or predict_severity"
+                "operation must be ingest, predict, train_candidate, train_severity, "
+                "or predict_severity"
             )
         root = Path(params.get("root") or DEFAULT_ROOT)
         config = {
@@ -104,11 +109,20 @@ def ttc_delay_risk_pipeline():
 
         if operation in {"train_severity", "predict_severity"}:
             if config["publish"]:
-                raise ValueError("Conditional severity outputs are research scenarios, not published incidence risk")
+                raise ValueError(
+                    "Conditional severity outputs are research scenarios, "
+                    "not published incidence risk"
+                )
             if operation == "train_severity":
                 inputs = params.get("inputs", [])
-                if not isinstance(inputs, list) or not inputs or not all(isinstance(p, str) and Path(p).is_file() for p in inputs):
-                    raise ValueError("inputs must list existing CSV or XLSX files in the shared volume")
+                if (
+                    not isinstance(inputs, list)
+                    or not inputs
+                    or not all(isinstance(p, str) and Path(p).is_file() for p in inputs)
+                ):
+                    raise ValueError(
+                        "inputs must list existing CSV or XLSX files in the shared volume"
+                    )
                 config.update(inputs=inputs, threshold=float(params.get("threshold", 15)))
             else:
                 target_date = params.get("date", "")
@@ -170,8 +184,14 @@ def ttc_delay_risk_pipeline():
     @task
     def conditional_severity(config: dict) -> dict:
         operation = "train" if config["operation"] == "train_severity" else "predict"
-        command = ["/home/airflow/ttc-venv/bin/python", "-m", "ttc_delay_risk.severity",
-                   operation, "--root", str(Path(config["root"]) / "severity")]
+        command = [
+            "/home/airflow/ttc-venv/bin/python",
+            "-m",
+            "ttc_delay_risk.severity",
+            operation,
+            "--root",
+            str(Path(config["root"]) / "severity"),
+        ]
         if operation == "train":
             command += ["--threshold", str(config["threshold"]), "--inputs", *config["inputs"]]
         else:
@@ -230,7 +250,8 @@ def ttc_delay_risk_pipeline():
         if resource is None:
             resource = next(
                 (
-                    item for item in resources
+                    item
+                    for item in resources
                     if item.get("format", "").lower() == "csv"
                     and "delay" in (item.get("name", "") + item.get("url", "")).lower()
                 ),
@@ -240,13 +261,16 @@ def ttc_delay_risk_pipeline():
             raise RuntimeError("Could not find the official TTC delay CSV resource")
         logging.info(
             "Ingesting official TTC resource %s (%s)",
-            resource.get("id"), resource.get("name"),
+            resource.get("id"),
+            resource.get("name"),
         )
         return _run(
             [
                 "/home/airflow/ttc-venv/bin/ttc-risk",
-                "--url", resource["url"],
-                "--output", config["root"],
+                "--url",
+                resource["url"],
+                "--output",
+                config["root"],
             ]
         )
 
@@ -260,4 +284,3 @@ def ttc_delay_risk_pipeline():
 
 
 ttc_delay_risk_pipeline()
-

@@ -109,9 +109,7 @@ def audit(payload, source_hash):
     columns = reader.fieldnames or []
     missing = REQUIRED - set(columns)
     if missing:
-        raise ValueError(
-            "Schema missing required fields: " + ", ".join(sorted(missing))
-        )
+        raise ValueError("Schema missing required fields: " + ", ".join(sorted(missing)))
     valid, quarantine = [], []
     blank = Counter()
     signatures = Counter()
@@ -157,9 +155,5 @@ def require_training_evidence(coverage, schedule, availability):
         ("schedule", schedule),
         ("availability", availability),
     ):
-        if (
-            not evidence
-            or not evidence.get("verified")
-            or not evidence.get("reference")
-        ):
+        if not evidence or not evidence.get("verified") or not evidence.get("reference"):
             raise ValueError("Training blocked: missing verified " + name)

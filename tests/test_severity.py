@@ -11,7 +11,13 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from ttc_delay_risk.severity import FrequencyBaseline, design, labels, split_dates, predict_scenarios
+from ttc_delay_risk.severity import (
+    FrequencyBaseline,
+    design,
+    labels,
+    split_dates,
+    predict_scenarios,
+)
 from ttc_delay_risk.severity_data import load_events, workbook_rows
 
 
@@ -22,13 +28,15 @@ class SeverityTests(unittest.TestCase):
             with path.open("w") as handle:
                 writer = csv.writer(handle)
                 writer.writerow(["Date", "Line", "Time", "Code", "Min Delay"])
-                writer.writerows([
-                    ["2025-01-01", "35 JANE", "08:00", "X", "15"],
-                    ["2025-01-01", "35 JANE", "08:00", "X", "15"],
-                    ["2025-01-02", "35 JANE", "08:00", "X", "0"],
-                    ["2025-01-03", "", "08:00", "X", "20"],
-                    ["2025-03-09", "35", "02:30", "X", "20"],
-                ])
+                writer.writerows(
+                    [
+                        ["2025-01-01", "35 JANE", "08:00", "X", "15"],
+                        ["2025-01-01", "35 JANE", "08:00", "X", "15"],
+                        ["2025-01-02", "35 JANE", "08:00", "X", "0"],
+                        ["2025-01-03", "", "08:00", "X", "20"],
+                        ["2025-03-09", "35", "02:30", "X", "20"],
+                    ]
+                )
             rows, audit = load_events([path])
             self.assertEqual(len(rows), 2)
             self.assertEqual(labels(rows, 15).tolist(), [1, 0])
@@ -37,7 +45,13 @@ class SeverityTests(unittest.TestCase):
             self.assertTrue(all(r["available_at"] is None for r in rows))
 
     def test_features_ignore_outcomes_and_incident_reason(self):
-        row = {"route_id": "35", "hour": 8, "business_date": "2026-01-02", "delay_minutes": 10, "code": "X"}
+        row = {
+            "route_id": "35",
+            "hour": 8,
+            "business_date": "2026-01-02",
+            "delay_minutes": 10,
+            "code": "X",
+        }
         changed = {**row, "delay_minutes": 999, "code": "Y", "available_at": "2030-01-01"}
         np.testing.assert_array_equal(design([row]), design([changed]))
 
@@ -53,27 +67,48 @@ class SeverityTests(unittest.TestCase):
         self.assertEqual(split_dates("2026-09-30"), ("2026-01-01", "2026-04-01"))
 
     def test_prospective_guard_and_conditional_output(self):
-        model = FrequencyBaseline().fit(np.array([["35", "8"], ["35", "9"]], dtype=object), np.array([1, 0]))
+        model = FrequencyBaseline().fit(
+            np.array([["35", "8"], ["35", "9"]], dtype=object), np.array([1, 0])
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             folder = root / "registry/v1"
             folder.mkdir(parents=True)
             (root / "latest.json").write_text(json.dumps({"version": "v1"}))
-            payload = pickle.dumps({"model": model, "report": {
-                "created_at": "2026-10-27T07:00:00+00:00", "event_date_end": "2026-09-30", "threshold_minutes": 15},
-                "route_counts": {"35": 2}, "route_hour_counts": {("35", 8): 1}, "recent_routes": ["35"]})
+            payload = pickle.dumps(
+                {
+                    "model": model,
+                    "report": {
+                        "created_at": "2026-10-27T07:00:00+00:00",
+                        "event_date_end": "2026-09-30",
+                        "threshold_minutes": 15,
+                    },
+                    "route_counts": {"35": 2},
+                    "route_hour_counts": {("35", 8): 1},
+                    "recent_routes": ["35"],
+                }
+            )
             (folder / "model.pkl").write_bytes(payload)
-            (folder / "checksum.json").write_text(json.dumps({"sha256": hashlib.sha256(payload).hexdigest()}))
+            (folder / "checksum.json").write_text(
+                json.dumps({"sha256": hashlib.sha256(payload).hexdigest()})
+            )
             now = datetime(2026, 10, 27, 8, tzinfo=timezone.utc)
             result = predict_scenarios(root, "2026-10-28", ["35", "999999"], now=now)
             self.assertEqual(len(result), 48)
             self.assertTrue(all(r["route_service_verified"] is False for r in result))
-            self.assertTrue(all("probability" not in r and 0 <= r["conditional_severe_delay_probability"] <= 1 for r in result))
+            self.assertTrue(
+                all(
+                    "probability" not in r and 0 <= r["conditional_severe_delay_probability"] <= 1
+                    for r in result
+                )
+            )
             self.assertEqual({r["status"] for r in result}, {"low_support", "unknown_route"})
             with self.assertRaisesRegex(ValueError, "future"):
                 predict_scenarios(root, "2026-09-01", now=now)
             with self.assertRaisesRegex(ValueError, "did not exist"):
-                predict_scenarios(root, "2026-10-28", now=datetime(2026, 10, 26, tzinfo=timezone.utc))
+                predict_scenarios(
+                    root, "2026-10-28", now=datetime(2026, 10, 26, tzinfo=timezone.utc)
+                )
             (folder / "model.pkl").write_bytes(b"corrupt")
             with self.assertRaisesRegex(ValueError, "checksum"):
                 predict_scenarios(root, "2026-10-28", now=now)
@@ -82,10 +117,28 @@ class SeverityTests(unittest.TestCase):
         payload = io.BytesIO()
         ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
         with zipfile.ZipFile(payload, "w") as book:
-            book.writestr("xl/workbook.xml", f'<workbook xmlns="{ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="2023" r:id="rId1"/></sheets></workbook>')
-            book.writestr("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
-            header = ''.join(f'<c r="{col}1" t="inlineStr"><is><t>{name}</t></is></c>' for col, name in zip('ABCDF', ['Date', 'Route', 'Time', 'Incident', 'Min Delay']))
-            book.writestr("xl/worksheets/sheet1.xml", f'<worksheet xmlns="{ns}"><sheetData><row>{header}</row><row><c r="A2"><v>44927</v></c><c r="B2"><v>35</v></c><c r="C2"><v>0.5</v></c><c r="F2"><v>15</v></c></row></sheetData></worksheet>')
+            book.writestr(
+                "xl/workbook.xml",
+                f'<workbook xmlns="{ns}" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                '<sheets><sheet name="2023" r:id="rId1"/></sheets></workbook>',
+            )
+            book.writestr(
+                "xl/_rels/workbook.xml.rels",
+                '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+                "</Relationships>",
+            )
+            header = "".join(
+                f'<c r="{col}1" t="inlineStr"><is><t>{name}</t></is></c>'
+                for col, name in zip("ABCDF", ["Date", "Route", "Time", "Incident", "Min Delay"])
+            )
+            book.writestr(
+                "xl/worksheets/sheet1.xml",
+                f'<worksheet xmlns="{ns}"><sheetData><row>{header}</row><row>'
+                '<c r="A2"><v>44927</v></c><c r="B2"><v>35</v></c>'
+                '<c r="C2"><v>0.5</v></c><c r="F2"><v>15</v></c>'
+                "</row></sheetData></worksheet>",
+            )
         row = list(workbook_rows(payload.getvalue()))[0]
         self.assertEqual(row["Date"], "2023-01-01")
         self.assertEqual(row["Time"], "12:00:00")

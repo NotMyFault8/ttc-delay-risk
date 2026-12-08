@@ -20,7 +20,9 @@ class AirflowDagTests(unittest.TestCase):
 
     def test_all_dags_import_and_daily_publication_is_opt_in(self):
         self.assertEqual(self.bag.import_errors, {})
-        self.assertTrue({"ttc_delay_risk_pipeline", "ttc_delay_risk_daily", "ttc_demo"} <= self.bag.dags.keys())
+        self.assertTrue(
+            {"ttc_delay_risk_pipeline", "ttc_delay_risk_daily", "ttc_demo"} <= self.bag.dags.keys()
+        )
         dag = self.bag.dags["ttc_delay_risk_daily"]
         self.assertTrue(dag.is_paused_upon_creation)
         self.assertFalse(dag.catchup)
@@ -30,10 +32,12 @@ class AirflowDagTests(unittest.TestCase):
 
     def render_publish(self, run_type, logical_date, interval_end):
         task = deepcopy(self.bag.dags["ttc_delay_risk_daily"].get_task("predict_and_publish"))
-        task.render_template_fields({
-            "dag_run": SimpleNamespace(run_type=run_type, logical_date=logical_date),
-            "data_interval_end": interval_end,
-        })
+        task.render_template_fields(
+            {
+                "dag_run": SimpleNamespace(run_type=run_type, logical_date=logical_date),
+                "data_interval_end": interval_end,
+            }
+        )
         return task
 
     def test_scheduled_and_manual_service_dates_across_dst(self):
@@ -54,13 +58,15 @@ class AirflowDagTests(unittest.TestCase):
             previous = None
             for _ in range(3):
                 info = dag.timetable.next_dagrun_info(
-                    last_automated_data_interval=previous, restriction=restriction)
+                    last_automated_data_interval=previous, restriction=restriction
+                )
                 local = info.run_after.in_timezone("America/Toronto")
                 self.assertEqual((local.hour, local.minute), (3, 30))
                 previous = info.data_interval
 
     def test_manual_run_without_logical_date_fails_closed(self):
         from jinja2 import UndefinedError
+
         with self.assertRaises(UndefinedError):
             self.render_publish("manual", None, pendulum.now("UTC"))
 
@@ -76,12 +82,21 @@ class AirflowDagTests(unittest.TestCase):
             pipeline = root / "fake-pipeline"
             pipeline.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$TTC_CAPTURE"\n')
             pipeline.chmod(0o755)
-            env = {**os.environ, "TTC_PIPELINE": str(pipeline), "TTC_DATA_ROOT": str(root),
-                   "TTC_CAPTURE": str(capture), "TTC_PUBLISH_DATABASE_URL": "postgresql://test"}
+            env = {
+                **os.environ,
+                "TTC_PIPELINE": str(pipeline),
+                "TTC_DATA_ROOT": str(root),
+                "TTC_CAPTURE": str(capture),
+                "TTC_PUBLISH_DATABASE_URL": "postgresql://test",
+            }
             env.pop("TTC_DATASET", None)
             command = dag.get_task("preflight").bash_command
+
             def preflight(environment):
-                return subprocess.run(["bash", "-c", command], env=environment, capture_output=True).returncode
+                return subprocess.run(
+                    ["bash", "-c", command], env=environment, capture_output=True
+                ).returncode
+
             self.assertEqual(preflight(env), 0)
             self.assertNotEqual(preflight({**env, "TTC_PUBLISH_DATABASE_URL": ""}), 0)
             release.unlink()
@@ -90,7 +105,16 @@ class AirflowDagTests(unittest.TestCase):
             date = pendulum.datetime(2025, 3, 9, tz="America/Toronto")
             task = self.render_publish("manual", date, date.subtract(days=1))
             subprocess.run(["bash", "-c", task.bash_command], env={**env, **task.env}, check=True)
-            self.assertEqual(capture.read_text().splitlines(), [
-                "predict", "--root", str(root), "--dataset", str(root / "production-windows.json"),
-                "--date", "2025-03-09", "--publish",
-            ])
+            self.assertEqual(
+                capture.read_text().splitlines(),
+                [
+                    "predict",
+                    "--root",
+                    str(root),
+                    "--dataset",
+                    str(root / "production-windows.json"),
+                    "--date",
+                    "2025-03-09",
+                    "--publish",
+                ],
+            )

@@ -16,11 +16,7 @@ class SystemTests(unittest.TestCase):
         target = rows[-1]
         first = build([target], rows)
         changed = [
-            (
-                dict(r, label=1 - r["label"])
-                if r["available_at"] > target["prediction_time"]
-                else r
-            )
+            (dict(r, label=1 - r["label"]) if r["available_at"] > target["prediction_time"] else r)
             for r in rows
         ]
         self.assertTrue((first == build([target], changed)).all())
@@ -77,12 +73,8 @@ class SystemTests(unittest.TestCase):
             client = TestClient(create_app(url))
             self.assertEqual(client.get("/health").status_code, 200)
             self.assertEqual(client.get("/ready").status_code, 503)
-            self.assertEqual(
-                client.get("/predictions?date=2025-07-01").json()["total"], 1
-            )
-            self.assertEqual(
-                client.get("/risk-ranking?date=2025-07-01&top_k=0").status_code, 422
-            )
+            self.assertEqual(client.get("/predictions?date=2025-07-01").json()["total"], 1)
+            self.assertEqual(client.get("/risk-ranking?date=2025-07-01&top_k=0").status_code, 422)
             with self.assertRaises(ValueError):
                 store.publish([dict(row, probability=2)], activate=True)
             self.assertEqual(store.predictions(row["date"]), [row])

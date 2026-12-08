@@ -16,19 +16,13 @@ class PipelineTests(unittest.TestCase):
     def test_duplicate_ingestion_and_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             first = archive(b"a", "https://example.org/data", directory)
-            manifest = (
-                Path(directory) / "bronze" / first / "manifest.json"
-            ).read_bytes()
-            self.assertEqual(
-                first, archive(b"a", "https://example.org/data", directory)
-            )
+            manifest = (Path(directory) / "bronze" / first / "manifest.json").read_bytes()
+            self.assertEqual(first, archive(b"a", "https://example.org/data", directory))
             self.assertEqual(
                 manifest,
                 (Path(directory) / "bronze" / first / "manifest.json").read_bytes(),
             )
-            self.assertNotEqual(
-                first, archive(b"b", "https://example.org/data", directory)
-            )
+            self.assertNotEqual(first, archive(b"b", "https://example.org/data", directory))
 
     def test_dst_quarantine(self):
         for day, clock in [("2025-11-02", "01:30"), ("2025-03-09", "02:30")]:

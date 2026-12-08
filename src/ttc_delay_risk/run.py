@@ -15,9 +15,7 @@ from .demo import generate
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "command", choices=["demo", "train", "predict", "release", "rollback"]
-    )
+    p.add_argument("command", choices=["demo", "train", "predict", "release", "rollback"])
     p.add_argument("--root", type=Path, default=Path("data"))
     p.add_argument("--dataset", type=Path)
     p.add_argument("--evidence", type=Path)
@@ -42,11 +40,7 @@ def main():
             if not args.version:
                 raise ValueError("--version is required")
             report = json.loads((registry / args.version / "report.json").read_text())
-            previous = (
-                json.loads(pointer.read_text()).get("current")
-                if pointer.exists()
-                else None
-            )
+            previous = json.loads(pointer.read_text()).get("current") if pointer.exists() else None
             atomic_json(
                 pointer,
                 {"current": args.version, "previous": previous, "mode": report["mode"]},
@@ -95,20 +89,14 @@ def main():
                 raise ValueError("--dataset and --date required")
             rows = json.loads(args.dataset.read_text())
             validate(rows)
-            targets = [
-                r
-                for r in rows
-                if args.date <= r["date"] <= (args.end_date or args.date)
-            ]
+            targets = [r for r in rows if args.date <= r["date"] <= (args.end_date or args.date)]
             if not targets:
                 raise ValueError("No service windows for target date")
             version = args.version or json.loads(pointer.read_text())["current"]
             output = predict(targets, rows, registry, version)
             store.publish(output, activate=args.publish)
             print(json.dumps({"count": len(output), "published": args.publish}))
-        store.log(
-            run_id, {"status": "success", "elapsed_seconds": time.monotonic() - begin}
-        )
+        store.log(run_id, {"status": "success", "elapsed_seconds": time.monotonic() - begin})
     except Exception as exc:
         store.log(
             run_id,

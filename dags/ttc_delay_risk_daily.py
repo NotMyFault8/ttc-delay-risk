@@ -22,7 +22,9 @@ export DATABASE_URL="${TTC_PUBLISH_DATABASE_URL:?Set TTC_PUBLISH_DATABASE_URL be
 
 with DAG(
     dag_id="ttc_delay_risk_daily",
-    description="Validate reviewed inputs and atomically publish the daily service-window risk batch",
+    description=(
+        "Validate reviewed inputs and atomically publish the daily service-window risk batch"
+    ),
     schedule="30 3 * * *",
     start_date=pendulum.datetime(2025, 1, 1, tz="America/Toronto"),
     catchup=False,
@@ -40,7 +42,8 @@ with DAG(
     preflight = BashOperator(
         task_id="preflight",
         append_env=True,
-        bash_command=PREAMBLE + """
+        bash_command=PREAMBLE
+        + """
 test -x "$pipeline"
 test -r "$dataset"
 test -r "$data_root/registry/release.json"
@@ -51,7 +54,8 @@ test -r "$data_root/registry/release.json"
         task_id="predict_and_publish",
         append_env=True,
         env={"TTC_TARGET_DATE": TARGET_DATE},
-        bash_command=PREAMBLE + """
+        bash_command=PREAMBLE
+        + """
 "$pipeline" predict \
   --root "$data_root" \
   --dataset "$dataset" \

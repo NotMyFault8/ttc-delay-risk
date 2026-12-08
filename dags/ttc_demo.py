@@ -12,11 +12,9 @@ PROJECT_ROOT = Path("/opt/airflow/project")
 @dag(
     dag_id="ttc_demo",
     schedule=None,
-    start_date=pendulum.datetime(
-        2026,10,24, tz="America/Toronto"
-    ),
+    start_date=pendulum.datetime(2026, 10, 24, tz="America/Toronto"),
     catchup=False,
-    tags=["ttc_demo"]
+    tags=["ttc_demo"],
 )
 def ttc_demo():
 
@@ -38,5 +36,6 @@ def ttc_demo():
         )
 
     run_demo()
+
 
 ttc_demo()

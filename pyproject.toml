@@ -16,3 +16,6 @@ ttc-dataset = "ttc_delay_risk.dataset:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 100
